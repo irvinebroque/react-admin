@@ -108,6 +108,102 @@ This workflow will run every time you push or merge something in the main branch
 
 ## Deploying to Cloudflare
 
+You can host a react-admin application on [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/get-started/), which serves [static assets](https://developers.cloudflare.com/workers/static-assets/) directly from Cloudflare's network and supports automatic Vite setup and Git-connected builds. If you already run a Cloudflare Pages project, see [Cloudflare Pages](#cloudflare-pages) below or the [Pages to Workers migration guide](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/).
+
+### Cloudflare Workers
+
+The fastest way to configure and deploy a `create-react-admin` (Vite) app to Cloudflare Workers is with the [`cf` CLI](https://developers.cloudflare.com/cf/) (requires Node.js 22.18 or later).
+
+#### Quick Start with the `cf` CLI
+
+Install `cf` and run automatic project setup in your application directory:
+
+```sh
+npm install --global cf
+cf init .
+```
+
+For a Vite 7+ project (such as apps created with `create-react-admin`), `cf init .` detects Vite, installs `cf` and `@cloudflare/vite-plugin`, updates `vite.config.ts`, adds a `"deploy": "cf deploy"` script to `package.json`, and generates `cloudflare.config.ts` with single-page application routing enabled.
+
+Add `.cloudflare/` to your `.gitignore` file so generated builds and types are not committed:
+
+```sh
+echo ".cloudflare/" >> .gitignore
+```
+
+Test your app locally in the Workers runtime, sign in to Cloudflare, and deploy:
+
+```sh
+cf dev
+cf auth login
+cf deploy
+```
+
+**Tip**: If your project uses Vite 6 or earlier, or you prefer to deploy the prebuilt `dist` directory without the Vite plugin, run `npm run build` followed by `cf deploy ./dist`.
+
+#### Customizing `cloudflare.config.ts`
+
+`cf init .` generates a typed [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) file for you. If you customize your Worker settings or use client-side history routing (such as `createBrowserRouter`), verify that `assets.notFoundHandling` is set to `"single-page-application"` so unmatched routes fall back to `index.html`:
+
+```ts
+import { defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "my-react-admin-app",
+    compatibilityDate: "2026-12-06",
+    assets: {
+      notFoundHandling: "single-page-application",
+    },
+  },
+});
+```
+
+**Tip**: `create-react-admin` configures `base: "./"` in `vite.config.ts` by default, which works with react-admin's default `HashRouter`. If you switch to `createBrowserRouter` (see [Routing](./Routing.md#using-another-routing-strategy)), set `base: "/"` in `vite.config.ts` so nested URLs such as `/posts/1` resolve bundled assets from `/assets/`.
+
+#### Continuous Deployment
+
+You have two options to deploy automatically on every push:
+
+- **Git-connected Workers Builds**: In the Cloudflare dashboard, go to **Workers & Pages > Create application**, connect your GitHub or GitLab repository, and save. Cloudflare automatically builds and deploys commits to your production branch and creates preview URLs for pull requests. See the [Workers Builds documentation](https://developers.cloudflare.com/workers/ci-cd/builds/).
+- **GitHub Actions**: Commit your `cloudflare.config.ts`, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` under `Settings > Secrets and variables > Actions` in your GitHub repository (see [Use `cf` in CI](https://developers.cloudflare.com/cf/ci/)), and create `.github/workflows/deploy.yml`:
+
+```yaml
+name: Build and deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npx cf build
+
+      - name: Deploy to Cloudflare Workers
+        run: npx cf deploy --prebuilt --mode production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+```
+
+If you deploy a prebuilt `dist` directory without `@cloudflare/vite-plugin`, replace the build and deploy steps with `npm run build` followed by `npx cf deploy ./dist`.
+
+### Cloudflare Pages
+
 To deploy to [Cloudflare Pages](https://pages.cloudflare.com/), you need to have a [Cloudflare](https://www.cloudflare.com/) account. First, retrieve your account ID from Cloudflare, the documentation on how to retrieve it is available on the [Cloudflare documentation](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
 
 Then, create a new API token from your [Cloudflare Profile page](https://dash.cloudflare.com/profile/api-tokens):
