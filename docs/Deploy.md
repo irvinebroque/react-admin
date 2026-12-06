@@ -123,7 +123,7 @@ npm install --global cf
 cf init .
 ```
 
-For a Vite 7+ project (such as apps created with `create-react-admin`), `cf init .` detects Vite, installs `cf` and `@cloudflare/vite-plugin`, updates `vite.config.ts`, adds a `"deploy": "cf deploy"` script to `package.json`, and generates `cloudflare.config.ts` with single-page application routing enabled.
+For a Vite 7+ project (such as apps created with `create-react-admin`), `cf init .` detects Vite, installs `cf` and `@cloudflare/vite-plugin`, updates `vite.config.ts`, adds a `"deploy": "cf deploy"` script to `package.json`, and generates [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) with single-page application routing enabled.
 
 Add `.cloudflare/` to your `.gitignore` file so generated builds and types are not committed:
 
